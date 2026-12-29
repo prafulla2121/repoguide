@@ -376,7 +376,7 @@ export default function Home() {
                 <p id="repo-error" role="alert" className="mt-2 text-sm font-semibold text-[var(--highlight)]">{error}</p>
               ) : (
                 <p id="repo-hint" className="mt-2 text-sm text-[var(--muted)]">
-                  Free demo on the Gemini free tier: public repos only, five new maps a day per visitor.
+                  Free demo on the Gemini free tier: public repos only, three new maps a day per visitor.
                 </p>
               )}
               <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">

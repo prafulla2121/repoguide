@@ -10,6 +10,7 @@ from adalflow.core.types import Document, List
 from api.config import (
     configs,
     get_embedder,
+    get_embedder_config,
     iterate_files,
 )
 from api.limits import enforce_embed_budget
@@ -168,7 +169,10 @@ def read_all_documents(
 def get_repo_db(repo: Repo) -> str:
     if not repo.root_path:
         raise ValueError(f"Repo root path is empty: {repo}")
-    save_db_file = os.path.join(repo.root_path, "databases", f"{repo.name}.pkl")
+    # Key the index by embedding model: vectors from two models cannot be mixed.
+    model = get_embedder_config().get("model_kwargs", {}).get("model", "")
+    name = f"{repo.name}.{model}" if model else repo.name
+    save_db_file = os.path.join(repo.root_path, "databases", f"{name}.pkl")
     return save_db_file
 
 

@@ -34,8 +34,9 @@ PROVIDERS = os.environ.get("REPOGUIDE_PROVIDERS", "google").split(",")
 
 # bucket -> (per IP per day, everyone per day)
 QUOTAS = {
-    "build": (int(_num("REPOGUIDE_DAILY_BUILDS_PER_IP", 5)), int(_num("REPOGUIDE_DAILY_BUILDS", 60))),
-    "chat": (int(_num("REPOGUIDE_DAILY_CHATS_PER_IP", 40)), int(_num("REPOGUIDE_DAILY_CHATS", 600))),
+    # Free Gemini embeddings allow ~1,000 chunks a day for the whole key, which is a handful of repos.
+    "build": (int(_num("REPOGUIDE_DAILY_BUILDS_PER_IP", 3)), int(_num("REPOGUIDE_DAILY_BUILDS", 10))),
+    "chat": (int(_num("REPOGUIDE_DAILY_CHATS_PER_IP", 30)), int(_num("REPOGUIDE_DAILY_CHATS", 300))),
 }
 
 
