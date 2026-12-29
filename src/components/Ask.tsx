@@ -1020,7 +1020,7 @@ const Ask: React.FC<AskProps> = ({
               {/* Assistant response */}
               <div className="rounded-lg border border-[var(--border-color)]/40 bg-[var(--background)]/30">
                 {turn.mode === 'deep_research' && (
-                  <div className="px-4 pt-2 text-xs text-purple-600 dark:text-purple-400">
+                  <div className="px-4 pt-2 text-xs text-[var(--accent-primary)]">
                     Deep Research
                     {hasStages && ` — ${stages[activeStage]?.title || `Stage ${activeStage + 1}`}`}
                   </div>
@@ -1168,9 +1168,9 @@ const Ask: React.FC<AskProps> = ({
           <div className="p-4 border-t border-gray-200 dark:border-gray-700">
             <div className="flex items-center space-x-2">
               <div className="animate-pulse flex space-x-1">
-                <div className="h-2 w-2 bg-purple-600 rounded-full"></div>
-                <div className="h-2 w-2 bg-purple-600 rounded-full"></div>
-                <div className="h-2 w-2 bg-purple-600 rounded-full"></div>
+                <div className="h-2 w-2 bg-[var(--line-2)] rounded-full"></div>
+                <div className="h-2 w-2 bg-[var(--line-2)] rounded-full"></div>
+                <div className="h-2 w-2 bg-[var(--line-2)] rounded-full"></div>
               </div>
               <span className="text-xs text-gray-500 dark:text-gray-400">
                 {deepResearch
@@ -1214,7 +1214,7 @@ const Ask: React.FC<AskProps> = ({
                         <span>Investigating remaining questions...</span>
                       </div>
                       <div className="flex items-center">
-                        <div className="w-2 h-2 bg-purple-500 rounded-full mr-2"></div>
+                        <div className="w-2 h-2 bg-[var(--line-3)] rounded-full mr-2"></div>
                         <span>Connecting findings from previous iterations...</span>
                       </div>
                     </>
@@ -1222,7 +1222,7 @@ const Ask: React.FC<AskProps> = ({
                   {researchIteration === 3 && (
                     <>
                       <div className="flex items-center">
-                        <div className="w-2 h-2 bg-indigo-500 rounded-full mr-2"></div>
+                        <div className="w-2 h-2 bg-[var(--line-4)] rounded-full mr-2"></div>
                         <span>Exploring deeper connections...</span>
                       </div>
                       <div className="flex items-center">
@@ -1246,7 +1246,7 @@ const Ask: React.FC<AskProps> = ({
                   {researchIteration >= 5 && (
                     <>
                       <div className="flex items-center">
-                        <div className="w-2 h-2 bg-purple-500 rounded-full mr-2"></div>
+                        <div className="w-2 h-2 bg-[var(--line-3)] rounded-full mr-2"></div>
                         <span>Finalizing comprehensive answer...</span>
                       </div>
                       <div className="flex items-center">
@@ -1286,7 +1286,7 @@ const Ask: React.FC<AskProps> = ({
             <button
               id="ask-clear-conversation"
               onClick={clearConversation}
-              className="text-xs text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 px-2 py-1 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700"
+              className="text-xs text-gray-500 dark:text-gray-400 hover:text-[var(--accent-primary)] px-2 py-1 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700"
             >
               Clear conversation
             </button>
@@ -1350,7 +1350,7 @@ const Ask: React.FC<AskProps> = ({
                     onClick={() => setModeMenuOpen((o) => !o)}
                     className={`text-xs px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors ${
                       currentMode !== 'fast'
-                        ? 'bg-purple-600/15 text-purple-600 dark:text-purple-400'
+                        ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
                         : 'border border-[var(--border-color)]/40 text-[var(--foreground)]/70 hover:bg-[var(--background)]/30'
                     }`}
                   >
@@ -1375,7 +1375,7 @@ const Ask: React.FC<AskProps> = ({
                               <span className="flex items-center justify-between">
                                 <span className="text-sm text-[var(--foreground)]">{m.label}</span>
                                 {currentMode === m.id && (
-                                  <FaCheck size={11} className="text-purple-600 dark:text-purple-400" />
+                                  <FaCheck size={11} className="text-[var(--accent-primary)]" />
                                 )}
                               </span>
                               <span className="block text-xs text-[var(--foreground)]/50">{m.description}</span>
@@ -1390,7 +1390,7 @@ const Ask: React.FC<AskProps> = ({
             })()}
 
             {deepResearch && researchIteration > 0 && (
-              <span className="text-xs text-purple-600 dark:text-purple-400">
+              <span className="text-xs text-[var(--accent-primary)]">
                 {researchComplete ? '(complete)' : `(iteration ${researchIteration})`}
               </span>
             )}

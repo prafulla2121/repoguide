@@ -9,6 +9,8 @@ import { tomorrow } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 import Mermaid from './Mermaid';
 import 'katex/dist/katex.min.css';
 
+const MERMAID_KEYWORDS = new Set(['graph', 'flowchart', 'sequenceDiagram', 'classDiagram', 'stateDiagram', 'erDiagram', 'gantt', 'journey', 'mindmap', 'timeline']);
+
 interface MarkdownProps {
   content: string;
 }
@@ -33,7 +35,7 @@ const Markdown: React.FC<MarkdownProps> = ({ content }) => {
                 text.includes('Thought') ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300' :
                 text.includes('Action') ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300' :
                 text.includes('Observation') ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300' :
-                text.includes('Answer') ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300' :
+                text.includes('Answer') ? 'bg-[var(--zone-fill)] text-[var(--foreground)]' :
                 'dark:text-white'
               }`}
               {...props}
@@ -64,7 +66,7 @@ const Markdown: React.FC<MarkdownProps> = ({ content }) => {
       return (
         <a
           href={href}
-          className="text-purple-600 dark:text-purple-400 hover:underline font-medium"
+          className="text-[var(--link-color)] underline decoration-1 underline-offset-2 hover:decoration-2 font-medium"
           target="_blank"
           rel="noopener noreferrer"
           {...props}
@@ -125,12 +127,16 @@ const Markdown: React.FC<MarkdownProps> = ({ content }) => {
       const match = /language-(\w+)/.exec(className || '');
       const codeContent = children ? String(children).replace(/\n$/, '') : '';
 
-      // Handle Mermaid diagrams
-      if (!inline && match && match[1] === 'mermaid') {
+      // Handle Mermaid diagrams. Gemini often fences them as ```graph or ```sequenceDiagram
+      // instead of ```mermaid, so treat a diagram keyword as the language too.
+      const diagramKeyword = match && MERMAID_KEYWORDS.has(match[1]) ? match[1] : null;
+      if (!inline && match && (match[1] === 'mermaid' || diagramKeyword)) {
         return (
-          <div className="my-8 bg-gray-50 dark:bg-gray-800 rounded-md overflow-hidden shadow-sm">
+          <div className="my-8 rounded-[10px] border border-[var(--border-color)] bg-[var(--card-bg)] overflow-hidden">
             <Mermaid
-              chart={codeContent}
+              chart={diagramKeyword && !MERMAID_KEYWORDS.has(codeContent.trimStart().split(/\s/)[0])
+                ? `${diagramKeyword}\n${codeContent}`
+                : codeContent}
               className="w-full max-w-full"
               zoomingEnabled={true}
             />

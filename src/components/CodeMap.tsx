@@ -39,7 +39,7 @@ const PHASE_DETAIL: Record<CodemapPhase, { header: string; items: { color: strin
     header: 'Generating diagrams and guides',
     items: [
       { color: 'bg-amber-500', text: 'Writing section guides...' },
-      { color: 'bg-purple-500', text: 'Drawing diagrams...' },
+      { color: 'bg-[var(--line-3)]', text: 'Drawing diagrams...' },
     ],
   },
 };
@@ -74,9 +74,9 @@ const CodeMap: React.FC<CodeMapProps> = ({ data, phaseStatus, error, onCitationC
       <div className="p-4 border-t border-gray-200 dark:border-gray-700">
         <div className="flex items-center space-x-2">
           <div className="animate-pulse flex space-x-1">
-            <div className="h-2 w-2 bg-purple-600 rounded-full"></div>
-            <div className="h-2 w-2 bg-purple-600 rounded-full"></div>
-            <div className="h-2 w-2 bg-purple-600 rounded-full"></div>
+            <div className="h-2 w-2 bg-[var(--line-2)] rounded-full"></div>
+            <div className="h-2 w-2 bg-[var(--line-2)] rounded-full"></div>
+            <div className="h-2 w-2 bg-[var(--line-2)] rounded-full"></div>
           </div>
           <span className="text-xs text-gray-500 dark:text-gray-400">
             📖 Codemap — {detail.header} in progress...
