@@ -1,0 +1,13 @@
+# The web app only. /api would otherwise be deployed as Vercel Python functions.
+# Leading slashes: root folders only (src/app/api must ship).
+/api
+/tests
+/eval
+/docs
+/charts
+/screenshots
+/.venv
+/.next
+/node_modules
+.env
+.env.*
