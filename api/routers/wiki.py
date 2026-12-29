@@ -207,6 +207,9 @@ async def delete_wiki(
         logger.info("check the authorization code")
         if not authorization_code or WIKI_AUTH_CODE != authorization_code:
             raise HTTPException(status_code=401, detail="Authorization code is invalid")
+    elif not limits.ALLOW_LOCAL:
+        # Public demo without an auth code: strangers must not wipe each other's maps.
+        raise HTTPException(status_code=403, detail="Deleting maps is turned off on the public demo.")
 
     logger.info(
         f"Attempting to delete wiki cache for {owner}/{repo} ({repo_type}), lang: {language}"
