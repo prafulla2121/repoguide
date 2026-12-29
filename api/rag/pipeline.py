@@ -12,6 +12,7 @@ from api.config import (
     get_embedder,
     iterate_files,
 )
+from api.limits import enforce_embed_budget
 from api.logger import get_logger
 from api.repository import Repo
 
@@ -471,6 +472,7 @@ class DatabaseManager:
             included_dirs=included_dirs,
             included_files=included_files,
         )
+        enforce_embed_budget(documents)
         self.db = transform_documents_and_save_to_db(
             documents, self.repo_paths["save_db_file"], embedder_type=embedder_type
         )

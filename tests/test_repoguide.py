@@ -95,3 +95,13 @@ def test_new_joiner_path_drops_invented_files(tmp_path, monkeypatch):
     assert out["files"][0]["reason"] == "Entry point."
     assert out["quiz"][0]["file"] == "src/app.py" and out["quiz"][1]["file"] is None
     assert asyncio.run(guide.new_joiner_path(str(tmp_path), "local", None, "google", None))["cached"] is True
+
+
+def test_embed_budget(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(limits, "MAX_EMBED_TOKENS", 100)
+    doc = lambda n: SimpleNamespace(meta_data={"token_count": n})  # noqa: E731
+    limits.enforce_embed_budget([doc(60), doc(40)])
+    with pytest.raises(limits.RepoTooLargeError, match="tokens"):
+        limits.enforce_embed_budget([doc(60), doc(41)])

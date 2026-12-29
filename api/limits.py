@@ -25,6 +25,8 @@ def _num(name: str, default: float) -> float:
 
 MAX_REPO_MB = _num("REPOGUIDE_MAX_REPO_MB", 30)
 MAX_REPO_FILES = int(_num("REPOGUIDE_MAX_REPO_FILES", 2000))
+# Free Gemini embeddings allow ~30k tokens/minute, so this is roughly "indexes in under 20 minutes".
+MAX_EMBED_TOKENS = int(_num("REPOGUIDE_MAX_EMBED_TOKENS", 350_000))
 ALLOW_LOCAL = os.environ.get("REPOGUIDE_ALLOW_LOCAL", "").lower() in {"1", "true"}
 PUBLIC_HOSTS = {"github.com", "gitlab.com", "bitbucket.org"}
 # Free tier only: Gemini. "*" allows every upstream provider (tests, self-hosting).
@@ -93,6 +95,16 @@ def tree_stats(path: str) -> tuple[int, int]:
                 files += 1
                 size += os.path.getsize(p)
     return files, size
+
+
+def enforce_embed_budget(documents: list) -> None:
+    """Refuse to index more text than the free embedding quota can handle in one sitting."""
+    total = sum(d.meta_data.get("token_count", 0) for d in documents)
+    if total > MAX_EMBED_TOKENS:
+        raise RepoTooLargeError(
+            f"This repository has about {total // 1000}k tokens of text to index; the free tier handles "
+            f"{MAX_EMBED_TOKENS // 1000}k per repo. Try a smaller repo, or exclude folders (tests, docs, examples) in the settings."
+        )
 
 
 def enforce_tree_cap(path: str) -> None:

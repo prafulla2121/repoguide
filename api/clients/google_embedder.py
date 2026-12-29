@@ -1,6 +1,9 @@
 """Google AI Embeddings ModelClient integration."""
 
 import os
+import threading
+import time
+from collections import deque
 from typing import Any, Dict, Optional, Sequence
 
 import backoff
@@ -20,6 +23,26 @@ from google import generativeai as genai
 from api.logger import get_logger
 
 log = get_logger(__name__)
+
+# RepoGuide: the free tier allows 30k embedding tokens per minute. Pace calls so a
+# repo index never trips it, instead of failing and backing off batch after batch.
+EMBED_TOKENS_PER_MINUTE = int(os.environ.get("REPOGUIDE_EMBED_TPM", 25_000))
+_spent: deque = deque()  # (timestamp, estimated tokens)
+_spent_lock = threading.Lock()
+
+
+def _wait_for_embed_budget(tokens: int) -> None:
+    tokens = min(tokens, EMBED_TOKENS_PER_MINUTE)
+    while True:
+        with _spent_lock:
+            now = time.monotonic()
+            while _spent and now - _spent[0][0] > 60:
+                _spent.popleft()
+            if sum(t for _, t in _spent) + tokens <= EMBED_TOKENS_PER_MINUTE:
+                _spent.append((now, tokens))
+                return
+            wait = 60 - (now - _spent[0][0]) + 0.5
+        time.sleep(wait)
 
 
 class GoogleEmbedderClient(ModelClient):
@@ -244,6 +267,9 @@ class GoogleEmbedderClient(ModelClient):
             except Exception:
                 safe_log_kwargs["contents_count"] = None
         log.info("Google AI Embeddings call kwargs (sanitized): %s", safe_log_kwargs)
+
+        texts = api_kwargs.get("contents") or [api_kwargs.get("content", "")]
+        _wait_for_embed_budget(sum(len(str(t)) for t in texts) // 3)  # ~3 chars/token for code
 
         try:
             # Use embed_content for single text or batch embedding
