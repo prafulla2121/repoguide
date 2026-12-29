@@ -1,12 +1,12 @@
 {
-  "name": "deepwiki-open",
+  "name": "repoguide",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack --port 3000",
+    "dev": "next dev --turbopack --port 3103",
     "build": "next build",
-    "start": "next start",
-    "lint": "next lint",
+    "start": "next start --port 3103",
+    "lint": "eslint src",
     "test": "node --test \"tests/frontend/*.test.mjs\""
   },
   "dependencies": {

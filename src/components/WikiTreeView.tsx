@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FaChevronRight, FaChevronDown } from 'react-icons/fa';
 
 // Import interfaces from the page component
 interface WikiPage {
@@ -64,30 +63,34 @@ const WikiTreeView: React.FC<WikiTreeViewProps> = ({
     });
   };
 
-  const renderSection = (sectionId: string, level = 0) => {
+  // RepoGuide: each top-level section is a transit line; its pages are stations.
+  const lineFor = (sectionId: string) => {
+    const i = Math.max(0, wikiStructure.rootSections.indexOf(sectionId));
+    return `var(--line-${(i % 5) + 1})`;
+  };
+
+  const renderSection = (sectionId: string, level = 0, line = lineFor(sectionId)) => {
     const section = wikiStructure.sections.find(s => s.id === sectionId);
     if (!section) return null;
 
     const isExpanded = expandedSections.has(sectionId);
 
     return (
-      <div key={sectionId} className="mb-2">
+      <div key={sectionId} className="mb-3" style={{ ['--line' as string]: line }}>
         <button
-          className={`flex items-center w-full text-left px-2 py-1.5 rounded-md text-sm font-medium text-[var(--foreground)] hover:bg-[var(--background)]/70 transition-colors ${
-            level === 0 ? 'bg-[var(--background)]/50' : ''
+          aria-expanded={isExpanded}
+          className={`flex items-center w-full text-left px-1 py-1.5 rounded-md text-sm text-[var(--foreground)] hover:bg-[var(--background)]/70 ${
+            level === 0 ? 'font-extrabold' : 'font-bold'
           }`}
           onClick={(e) => toggleSection(sectionId, e)}
         >
-          {isExpanded ? (
-            <FaChevronDown className="mr-2 text-xs" />
-          ) : (
-            <FaChevronRight className="mr-2 text-xs" />
-          )}
+          {level === 0 && <span aria-hidden="true" className="w-4 h-4 rounded-full mr-2 shrink-0" style={{ background: line }} />}
           <span className="truncate">{section.title}</span>
+          <span aria-hidden="true" className="ml-auto pl-2 text-xs font-semibold text-[var(--muted)]">{isExpanded ? '−' : '+'}</span>
         </button>
 
         {isExpanded && (
-          <div className={`ml-4 mt-1 space-y-1 ${level > 0 ? 'pl-2 border-l border-[var(--border-color)]/30' : ''}`}>
+          <div className="rg-line mt-1 space-y-0.5">
             {/* Render pages in this section */}
             {section.pages.map(pageId => {
               const page = wikiStructure.pages.find(p => p.id === pageId);
@@ -96,32 +99,22 @@ const WikiTreeView: React.FC<WikiTreeViewProps> = ({
               return (
                 <button
                   key={pageId}
-                  className={`w-full text-left px-3 py-1.5 rounded-md text-sm transition-colors ${
+                  aria-current={currentPageId === pageId ? 'page' : undefined}
+                  className={`rg-station block w-full text-left px-2 py-1.5 rounded-md text-sm ${
                     currentPageId === pageId
-                      ? 'bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30'
-                      : 'text-[var(--foreground)] hover:bg-[var(--background)] border border-transparent'
+                      ? 'font-extrabold text-[var(--foreground)] bg-[var(--background)]'
+                      : 'text-[var(--foreground)] hover:bg-[var(--background)]'
                   }`}
                   onClick={() => onPageSelect(pageId)}
                 >
-                  <div className="flex items-center">
-                    <div
-                      className={`w-2 h-2 rounded-full mr-2 flex-shrink-0 ${
-                        page.importance === 'high'
-                          ? 'bg-[#9b7cb9]'
-                          : page.importance === 'medium'
-                          ? 'bg-[#d7c4bb]'
-                          : 'bg-[#e8927c]'
-                      }`}
-                    ></div>
-                    <span className="truncate">{page.title}</span>
-                  </div>
+                  <span className="line-clamp-2">{page.title}</span>
                 </button>
               );
             })}
 
             {/* Render subsections recursively */}
             {section.subsections?.map(subsectionId =>
-              renderSection(subsectionId, level + 1)
+              renderSection(subsectionId, level + 1, line)
             )}
           </div>
         )}
@@ -131,31 +124,20 @@ const WikiTreeView: React.FC<WikiTreeViewProps> = ({
 
   // If there are no sections defined yet, or if sections/rootSections are empty arrays, fall back to the flat list view
   if (!wikiStructure.sections || wikiStructure.sections.length === 0 || !wikiStructure.rootSections || wikiStructure.rootSections.length === 0) {
-    console.log("WikiTreeView: Falling back to flat list view due to missing or empty sections/rootSections");
     return (
-      <ul className="space-y-2">
+      <ul className="rg-line space-y-0.5" style={{ ['--line' as string]: 'var(--line-2)' }}>
         {wikiStructure.pages.map(page => (
           <li key={page.id}>
             <button
-              className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${
+              aria-current={currentPageId === page.id ? 'page' : undefined}
+              className={`rg-station block w-full text-left px-2 py-1.5 rounded-md text-sm ${
                 currentPageId === page.id
-                  ? 'bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30'
-                  : 'text-[var(--foreground)] hover:bg-[var(--background)] border border-transparent'
+                  ? 'font-extrabold text-[var(--foreground)] bg-[var(--background)]'
+                  : 'text-[var(--foreground)] hover:bg-[var(--background)]'
               }`}
               onClick={() => onPageSelect(page.id)}
             >
-              <div className="flex items-center">
-                <div
-                  className={`w-2 h-2 rounded-full mr-2 flex-shrink-0 ${
-                    page.importance === 'high'
-                      ? 'bg-[#9b7cb9]'
-                      : page.importance === 'medium'
-                      ? 'bg-[#d7c4bb]'
-                      : 'bg-[#e8927c]'
-                  }`}
-                ></div>
-                <span className="truncate">{page.title}</span>
-              </div>
+              <span className="line-clamp-2">{page.title}</span>
             </button>
           </li>
         ))}
@@ -163,9 +145,6 @@ const WikiTreeView: React.FC<WikiTreeViewProps> = ({
     );
   }
 
-  // Log information about the sections for debugging
-  console.log("WikiTreeView: Rendering tree view with sections:", wikiStructure.sections);
-  console.log("WikiTreeView: Root sections:", wikiStructure.rootSections);
 
   return (
     <div className="space-y-1">

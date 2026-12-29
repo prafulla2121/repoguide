@@ -36,6 +36,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: '/api/guide/:path*',
+        destination: `${TARGET_SERVER_BASE_URL}/guide/:path*`,
+      },
+      {
         source: '/api/wiki_cache/:path*',
         destination: `${TARGET_SERVER_BASE_URL}/api/wiki_cache/:path*`,
       },

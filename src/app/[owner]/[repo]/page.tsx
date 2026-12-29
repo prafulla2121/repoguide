@@ -5,7 +5,7 @@ import Ask from '@/components/Ask';
 import CodeViewer, { CodeTarget } from '@/components/CodeViewer';
 import Markdown from '@/components/Markdown';
 import ModelSelectionModal from '@/components/ModelSelectionModal';
-import ThemeToggle from '@/components/theme-toggle';
+import SiteHeader from '@/components/SiteHeader';
 import WikiTreeView from '@/components/WikiTreeView';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { RepoInfo } from '@/types/repoinfo';
@@ -851,15 +851,9 @@ export default function RepoWikiPage() {
     <div className="h-screen paper-texture p-4 md:p-8 flex flex-col">
       <style>{wikiStyles}</style>
 
-      <header className="max-w-[90%] xl:max-w-[1400px] mx-auto mb-8 h-fit w-full">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Link href="/" className="text-[var(--accent-primary)] hover:text-[var(--highlight)] flex items-center gap-1.5 transition-colors border-b border-[var(--border-color)] hover:border-[var(--accent-primary)] pb-0.5">
-              <FaHome /> {messages.repoPage?.home || 'Home'}
-            </Link>
-          </div>
-        </div>
-      </header>
+      <div className="max-w-[90%] xl:max-w-[1400px] mx-auto mb-6 w-full">
+        <SiteHeader />
+      </div>
 
       <main className="flex-1 max-w-[90%] xl:max-w-[1400px] mx-auto overflow-y-auto">
         {isLoading ? (
@@ -1039,6 +1033,14 @@ export default function RepoWikiPage() {
                 </div>
               )}
 
+              <Link
+                href={`/${owner}/${repo}/path?${new URLSearchParams({ type: effectiveRepoInfo.type, repo_url: encodeURIComponent(effectiveRepoInfo.repoUrl ?? `https://github.com/${owner}/${repo}`) })}`}
+                className="mb-6 flex items-center gap-3 rounded-[10px] border-2 border-[var(--line-3)] px-3 py-2.5 text-sm font-bold hover:bg-[var(--background)]"
+              >
+                <span aria-hidden="true" className="w-4 h-4 rounded-full border-4 border-[var(--line-3)] bg-[var(--station-fill)] shrink-0" />
+                <span>Start here: your first-week reading path</span>
+              </Link>
+
               <h4 className="text-md font-semibold text-[var(--foreground)] mb-3 font-serif">
                 {messages.repoPage?.pages || 'Pages'}
               </h4>
@@ -1104,14 +1106,6 @@ export default function RepoWikiPage() {
         ) : null}
       </main>
 
-      <footer className="max-w-[90%] xl:max-w-[1400px] mx-auto mt-8 flex flex-col gap-4 w-full">
-        <div className="flex justify-between items-center gap-4 text-center text-[var(--muted)] text-sm h-fit w-full bg-[var(--card-bg)] rounded-lg p-3 shadow-sm border border-[var(--border-color)]">
-          <p className="flex-1 font-serif">
-            {messages.footer?.copyright || 'DeepWiki - Generate Wiki from GitHub/Gitlab/Bitbucket repositories'}
-          </p>
-          <ThemeToggle />
-        </div>
-      </footer>
 
       {/* Floating Chat Button */}
       {!isLoading && wikiStructure && (

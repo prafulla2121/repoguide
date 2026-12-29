@@ -3,9 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { FaWikipediaW, FaGithub, FaCoffee, FaTwitter } from 'react-icons/fa';
-import ThemeToggle from '@/components/theme-toggle';
-import Mermaid from '../components/Mermaid';
+import SiteHeader from '@/components/SiteHeader';
+import TransitMap from '@/components/TransitMap';
 import ConfigurationModal from '@/components/ConfigurationModal';
 import ProcessedProjects from '@/components/ProcessedProjects';
 import { extractUrlPath, extractUrlDomain } from '@/utils/urlDecoder';
@@ -13,71 +12,33 @@ import { useProcessedProjects } from '@/hooks/useProcessedProjects';
 
 import { useLanguage } from '@/contexts/LanguageContext';
 
-// Define the demo mermaid charts outside the component
-const DEMO_FLOW_CHART = `graph TD
-  A[Code Repository] --> B[DeepWiki]
-  B --> C[Architecture Diagrams]
-  B --> D[Component Relationships]
-  B --> E[Data Flow]
-  B --> F[Process Workflows]
-
-  style A fill:#f9d3a9,stroke:#d86c1f
-  style B fill:#d4a9f9,stroke:#6c1fd8
-  style C fill:#a9f9d3,stroke:#1fd86c
-  style D fill:#a9d3f9,stroke:#1f6cd8
-  style E fill:#f9a9d3,stroke:#d81f6c
-  style F fill:#d3f9a9,stroke:#6cd81f`;
-
-const DEMO_SEQUENCE_CHART = `sequenceDiagram
-  participant User
-  participant DeepWiki
-  participant GitHub
-
-  User->>DeepWiki: Enter repository URL
-  DeepWiki->>GitHub: Request repository data
-  GitHub-->>DeepWiki: Return repository data
-  DeepWiki->>DeepWiki: Process and analyze code
-  DeepWiki-->>User: Display wiki with diagrams
-
-  %% Add a note to make text more visible
-  Note over User,GitHub: DeepWiki supports sequence diagrams for visualizing interactions`;
-
 export default function Home() {
   const router = useRouter();
   const { language, setLanguage, messages, supportedLanguages } = useLanguage();
   const { projects, isLoading: projectsLoading } = useProcessedProjects();
 
-  // Create a simple translation function
-  const t = (key: string, params: Record<string, string | number> = {}): string => {
-    // Split the key by dots to access nested properties
-    const keys = key.split('.');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let value: any = messages;
+  const [repositoryInput, setRepositoryInput] = useState('https://github.com/go-chi/chi');
 
-    // Navigate through the nested properties
-    for (const k of keys) {
-      if (value && typeof value === 'object' && k in value) {
-        value = value[k];
-      } else {
-        // Return the key if the translation is not found
-        return key;
-      }
-    }
+  // Provider-based model selection state
+  const [provider, setProvider] = useState<string>('');
+  const [model, setModel] = useState<string>('');
+  const [isCustomModel, setIsCustomModel] = useState<boolean>(false);
+  const [customModel, setCustomModel] = useState<string>('');
 
-    // If the value is a string, replace parameters
-    if (typeof value === 'string') {
-      return Object.entries(params).reduce((acc: string, [paramKey, paramValue]) => {
-        return acc.replace(`{${paramKey}}`, String(paramValue));
-      }, value);
-    }
+  // Wiki type state - default to comprehensive view
+  const [isComprehensiveView, setIsComprehensiveView] = useState<boolean>(true);
 
-    // Return the key if the value is not a string
-    return key;
-  };
+  const [excludedDirs, setExcludedDirs] = useState('');
+  const [excludedFiles, setExcludedFiles] = useState('');
+  const [includedDirs, setIncludedDirs] = useState('');
+  const [includedFiles, setIncludedFiles] = useState('');
+  const [selectedPlatform, setSelectedPlatform] = useState<'github' | 'gitlab' | 'bitbucket'>('github');
+  const [accessToken, setAccessToken] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState<string>(language);
 
-  const [repositoryInput, setRepositoryInput] = useState('https://github.com/AsyncFuncAI/deepwiki-open');
-
-  const REPO_CONFIG_CACHE_KEY = 'deepwikiRepoConfigCache';
+  const REPO_CONFIG_CACHE_KEY = 'repoguideRepoConfigCache';
 
   const loadConfigFromCache = (repoUrl: string) => {
     if (!repoUrl) return;
@@ -121,24 +82,6 @@ export default function Home() {
     }
   }, []);
 
-  // Provider-based model selection state
-  const [provider, setProvider] = useState<string>('');
-  const [model, setModel] = useState<string>('');
-  const [isCustomModel, setIsCustomModel] = useState<boolean>(false);
-  const [customModel, setCustomModel] = useState<string>('');
-
-  // Wiki type state - default to comprehensive view
-  const [isComprehensiveView, setIsComprehensiveView] = useState<boolean>(true);
-
-  const [excludedDirs, setExcludedDirs] = useState('');
-  const [excludedFiles, setExcludedFiles] = useState('');
-  const [includedDirs, setIncludedDirs] = useState('');
-  const [includedFiles, setIncludedFiles] = useState('');
-  const [selectedPlatform, setSelectedPlatform] = useState<'github' | 'gitlab' | 'bitbucket'>('github');
-  const [accessToken, setAccessToken] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState<string>(language);
 
   // Authentication state
   const [authRequired, setAuthRequired] = useState<boolean>(false);
@@ -186,24 +129,12 @@ export default function Home() {
     let owner = '', repo = '', type = 'github', fullPath;
     let localPath: string | undefined;
 
-    // Handle Windows absolute paths (e.g., C:\path\to\folder)
-    const windowsPathRegex = /^[a-zA-Z]:\\(?:[^\\/:*?"<>|\r\n]+\\)*[^\\/:*?"<>|\r\n]*$/;
     const customGitRegex = /^(?:https?:\/\/)?([^\/]+)\/(.+?)\/([^\/]+)(?:\.git)?\/?$/;
 
-    if (windowsPathRegex.test(input)) {
-      type = 'local';
-      localPath = input;
-      repo = input.split('\\').pop() || 'local-repo';
-      owner = 'local';
-    }
-    // Handle Unix/Linux absolute paths (e.g., /path/to/folder)
-    else if (input.startsWith('/')) {
-      type = 'local';
-      localPath = input;
-      repo = input.split('/').filter(Boolean).pop() || 'local-repo';
-      owner = 'local';
-    }
-    else if (customGitRegex.test(input)) {
+    // owner/repo shorthand means GitHub
+    if (/^[\w.-]+\/[\w.-]+$/.test(input)) input = `https://github.com/${input}`;
+
+    if (customGitRegex.test(input)) {
       // Detect repository type based on domain
       const domain = extractUrlDomain(input);
       if (domain?.includes('github.com')) {
@@ -349,12 +280,13 @@ export default function Home() {
       params.append('token', accessToken);
     }
     // Always include the type parameter
-    params.append('type', (type == 'local' ? type : selectedPlatform) || 'github');
+    params.append('type', (type === 'local' || type === 'web' ? selectedPlatform : type) || 'github');
     // Add local path if it exists
     if (localPath) {
       params.append('local_path', encodeURIComponent(localPath));
     } else {
-      params.append('repo_url', encodeURIComponent(repositoryInput));
+      const url = repositoryInput.trim();
+      params.append('repo_url', encodeURIComponent(/^[\w.-]+\/[\w.-]+$/.test(url) ? `https://github.com/${url}` : url));
     }
     // Add model parameters
     params.append('provider', provider);
@@ -390,236 +322,168 @@ export default function Home() {
     // The isSubmitting state will be reset when the component unmounts during navigation
   };
 
+  const examples = ['pallets/itsdangerous', 'go-chi/chi', 'sindresorhus/ky'];
+
+  const trip = [
+    { title: 'Paste a link', body: 'Any public GitHub, GitLab or Bitbucket repo under 30 MB and 2,000 files.' },
+    { title: 'RepoGuide reads the code', body: 'It clones the repo and indexes every file with free Gemini embeddings.' },
+    { title: 'Read the map', body: 'A wiki with architecture diagrams, plus the ten files to read first and a short quiz.' },
+    { title: 'Ask anything', body: 'Chat answers come from the code itself and link to the file and line.' },
+  ];
+
+  const tools = [
+    { line: 'var(--line-2)', title: 'Wiki and diagrams', body: 'Pages for each part of the system, with flow and sequence diagrams drawn as transit lines.', href: null },
+    { line: 'var(--line-3)', title: 'New-joiner path', body: 'The ten files to read first, in order, with one line on why, then five questions to check you got it.', href: null },
+    { line: 'var(--line-1)', title: 'PR explainer', body: 'Paste a pull request. Get a plain-English summary, every file it touches, and what a reviewer should worry about.', href: '/pr' },
+  ];
+
   return (
-    <div className="h-screen paper-texture p-4 md:p-8 flex flex-col">
-      <header className="max-w-6xl mx-auto mb-6 h-fit w-full">
-        <div
-          className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-[var(--card-bg)] rounded-lg shadow-custom border border-[var(--border-color)] p-4">
-          <div className="flex items-center">
-            <div className="bg-[var(--accent-primary)] p-2 rounded-lg mr-3">
-              <FaWikipediaW className="text-2xl text-white" />
-            </div>
-            <div className="mr-6">
-              <h1 className="text-xl md:text-2xl font-bold text-[var(--accent-primary)]">{t('common.appName')}</h1>
-              <div className="flex flex-wrap items-baseline gap-x-2 md:gap-x-3 mt-0.5">
-                <p className="text-xs text-[var(--muted)] whitespace-nowrap">{t('common.tagline')}</p>
-                <div className="hidden md:inline-block">
-                  <Link href="/wiki/projects"
-                    className="text-xs font-medium text-[var(--accent-primary)] hover:text-[var(--highlight)] hover:underline whitespace-nowrap">
-                    {t('nav.wikiProjects')}
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
+    <div className="min-h-screen flex flex-col px-4 py-4 md:px-8 md:py-6 max-w-[1200px] mx-auto w-full">
+      <SiteHeader current="/" />
 
-          <form onSubmit={handleFormSubmit} className="flex flex-col gap-3 w-full max-w-3xl">
-            {/* Repository URL input and submit button */}
-            <div className="flex flex-col sm:flex-row gap-2">
-              <div className="relative flex-1">
-                <input
-                  type="text"
-                  value={repositoryInput}
-                  onChange={handleRepositoryInputChange}
-                  placeholder={t('form.repoPlaceholder') || "owner/repo, GitHub/GitLab/BitBucket URL, or local folder path"}
-                  className="input-japanese block w-full pl-10 pr-3 py-2.5 border-[var(--border-color)] rounded-lg bg-transparent text-[var(--foreground)] focus:outline-none focus:border-[var(--accent-primary)]"
-                />
-                {error && (
-                  <div className="text-[var(--highlight)] text-xs mt-1">
-                    {error}
-                  </div>
-                )}
-              </div>
-              <button
-                type="submit"
-                className="btn-japanese px-6 py-2.5 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? t('common.processing') : t('common.generateWiki')}
-              </button>
-            </div>
-          </form>
-
-          {/* Configuration Modal */}
-          <ConfigurationModal
-            isOpen={isConfigModalOpen}
-            onClose={() => setIsConfigModalOpen(false)}
-            repositoryInput={repositoryInput}
-            selectedLanguage={selectedLanguage}
-            setSelectedLanguage={setSelectedLanguage}
-            supportedLanguages={supportedLanguages}
-            isComprehensiveView={isComprehensiveView}
-            setIsComprehensiveView={setIsComprehensiveView}
-            provider={provider}
-            setProvider={setProvider}
-            model={model}
-            setModel={setModel}
-            isCustomModel={isCustomModel}
-            setIsCustomModel={setIsCustomModel}
-            customModel={customModel}
-            setCustomModel={setCustomModel}
-            selectedPlatform={selectedPlatform}
-            setSelectedPlatform={setSelectedPlatform}
-            accessToken={accessToken}
-            setAccessToken={setAccessToken}
-            excludedDirs={excludedDirs}
-            setExcludedDirs={setExcludedDirs}
-            excludedFiles={excludedFiles}
-            setExcludedFiles={setExcludedFiles}
-            includedDirs={includedDirs}
-            setIncludedDirs={setIncludedDirs}
-            includedFiles={includedFiles}
-            setIncludedFiles={setIncludedFiles}
-            onSubmit={handleGenerateWiki}
-            isSubmitting={isSubmitting}
-            authRequired={authRequired}
-            authCode={authCode}
-            setAuthCode={setAuthCode}
-            isAuthLoading={isAuthLoading}
-          />
-
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-6xl mx-auto w-full overflow-y-auto">
-        <div
-          className="min-h-full flex flex-col items-center p-8 pt-10 bg-[var(--card-bg)] rounded-lg shadow-custom card-japanese">
-
-          {/* Conditionally show processed projects or welcome content */}
-          {!projectsLoading && projects.length > 0 ? (
-            <div className="w-full">
-              {/* Header section for existing projects */}
-              <div className="flex flex-col items-center w-full max-w-2xl mb-8 mx-auto">
-                <div className="flex flex-col sm:flex-row items-center mb-6 gap-4">
-                  <div className="relative">
-                    <div className="absolute -inset-1 bg-[var(--accent-primary)]/20 rounded-full blur-md"></div>
-                    <FaWikipediaW className="text-5xl text-[var(--accent-primary)] relative z-10" />
-                  </div>
-                  <div className="text-center sm:text-left">
-                    <h2 className="text-2xl font-bold text-[var(--foreground)] font-serif mb-1">{t('projects.existingProjects')}</h2>
-                    <p className="text-[var(--accent-primary)] text-sm max-w-md">{t('projects.browseExisting')}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Show processed projects */}
-              <ProcessedProjects
-                showHeader={false}
-                maxItems={6}
-                messages={messages}
-                className="w-full"
-              />
-            </div>
-          ) : (
-            <>
-              {/* Header section */}
-              <div className="flex flex-col items-center w-full max-w-2xl mb-8">
-                <div className="flex flex-col sm:flex-row items-center mb-6 gap-4">
-                  <div className="relative">
-                    <div className="absolute -inset-1 bg-[var(--accent-primary)]/20 rounded-full blur-md"></div>
-                    <FaWikipediaW className="text-5xl text-[var(--accent-primary)] relative z-10" />
-                  </div>
-                  <div className="text-center sm:text-left">
-                    <h2 className="text-2xl font-bold text-[var(--foreground)] font-serif mb-1">{t('home.welcome')}</h2>
-                    <p className="text-[var(--accent-primary)] text-sm max-w-md">{t('home.welcomeTagline')}</p>
-                  </div>
-                </div>
-
-                <p className="text-[var(--foreground)] text-center mb-8 text-lg leading-relaxed">
-                  {t('home.description')}
-                </p>
-              </div>
-
-          {/* Quick Start section - redesigned for better spacing */}
-          <div
-            className="w-full max-w-2xl mb-10 bg-[var(--accent-primary)]/5 border border-[var(--accent-primary)]/20 rounded-lg p-5">
-            <h3 className="text-sm font-semibold text-[var(--accent-primary)] mb-3 flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24"
-                stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              {t('home.quickStart')}
-            </h3>
-            <p className="text-sm text-[var(--foreground)] mb-3">{t('home.enterRepoUrl')}</p>
-            <div className="grid grid-cols-1 gap-3 text-xs text-[var(--muted)]">
-              <div
-                className="bg-[var(--background)]/70 p-3 rounded border border-[var(--border-color)] font-mono overflow-x-hidden whitespace-nowrap"
-              >https://github.com/AsyncFuncAI/deepwiki-open
-              </div>
-              <div
-                className="bg-[var(--background)]/70 p-3 rounded border border-[var(--border-color)] font-mono overflow-x-hidden whitespace-nowrap"
-              >https://gitlab.com/gitlab-org/gitlab
-              </div>
-              <div
-                className="bg-[var(--background)]/70 p-3 rounded border border-[var(--border-color)] font-mono overflow-x-hidden whitespace-nowrap"
-              >AsyncFuncAI/deepwiki-open
-              </div>
-              <div
-                className="bg-[var(--background)]/70 p-3 rounded border border-[var(--border-color)] font-mono overflow-x-hidden whitespace-nowrap"
-              >https://bitbucket.org/atlassian/atlaskit
-              </div>
-            </div>
-          </div>
-
-          {/* Visualization section - improved for better visibility */}
-          <div
-            className="w-full max-w-2xl mb-8 bg-[var(--background)]/70 rounded-lg p-6 border border-[var(--border-color)]">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 mb-4">
-              <svg xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 text-[var(--accent-primary)] flex-shrink-0 mt-0.5 sm:mt-0" fill="none"
-                viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              <h3 className="text-base font-semibold text-[var(--foreground)] font-serif">{t('home.advancedVisualization')}</h3>
-            </div>
-            <p className="text-sm text-[var(--foreground)] mb-5 leading-relaxed">
-              {t('home.diagramDescription')}
+      <main className="flex-1">
+        <section className="grid lg:grid-cols-[1fr_1.1fr] gap-10 lg:gap-14 items-center pt-10 md:pt-16 pb-12">
+          <div>
+            <h1 className="text-[2.4rem] leading-[1.05] sm:text-6xl font-black tracking-[-0.035em] text-[var(--foreground)]">
+              Find your way around any codebase.
+            </h1>
+            <p className="mt-5 text-lg leading-relaxed text-[var(--muted)] max-w-[34rem]">
+              Paste a repository link. RepoGuide reads the code and draws it as a transit map: a wiki with
+              architecture diagrams, a reading path for your first week, and a chat that answers with the file and line.
             </p>
 
-            {/* Diagrams with improved layout */}
-            <div className="grid grid-cols-1 gap-6">
-              <div className="bg-[var(--card-bg)] p-4 rounded-lg border border-[var(--border-color)] shadow-custom">
-                <h4 className="text-sm font-medium text-[var(--foreground)] mb-3 font-serif">{t('home.flowDiagram')}</h4>
-                <Mermaid chart={DEMO_FLOW_CHART} />
+            <form onSubmit={handleFormSubmit} className="mt-8 max-w-[36rem]">
+              <label htmlFor="repo" className="block text-sm font-bold mb-2">Repository link</label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="repo"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={repositoryInput}
+                  onChange={handleRepositoryInputChange}
+                  placeholder="https://github.com/owner/repo"
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'repo-error' : 'repo-hint'}
+                  className="input-japanese flex-1 min-w-0 py-3 text-base font-mono"
+                />
+                <button type="submit" className="btn-japanese py-3 disabled:opacity-50" disabled={isSubmitting}>
+                  {isSubmitting ? 'Opening the map…' : 'Map this repo'}
+                </button>
               </div>
-
-              <div className="bg-[var(--card-bg)] p-4 rounded-lg border border-[var(--border-color)] shadow-custom">
-                <h4 className="text-sm font-medium text-[var(--foreground)] mb-3 font-serif">{t('home.sequenceDiagram')}</h4>
-                <Mermaid chart={DEMO_SEQUENCE_CHART} />
+              {error ? (
+                <p id="repo-error" role="alert" className="mt-2 text-sm font-semibold text-[var(--highlight)]">{error}</p>
+              ) : (
+                <p id="repo-hint" className="mt-2 text-sm text-[var(--muted)]">
+                  Free demo on the Gemini free tier: public repos only, five new maps a day per visitor.
+                </p>
+              )}
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-[var(--muted)]">Try</span>
+                {examples.map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => { setRepositoryInput(`https://github.com/${ex}`); setError(null); }}
+                    className="font-mono px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--card-bg)] hover:border-[var(--accent-primary)]"
+                  >
+                    {ex}
+                  </button>
+                ))}
               </div>
-            </div>
+            </form>
           </div>
-            </>
-          )}
-        </div>
+
+          <div className="rounded-[14px] border border-[var(--border-color)] bg-[var(--card-bg)] p-4 sm:p-6 shadow-custom">
+            <TransitMap />
+          </div>
+        </section>
+
+        <section aria-labelledby="trip" className="py-10 border-t-2 border-[var(--border-color)]">
+          <h2 id="trip" className="text-2xl font-extrabold tracking-[-0.02em]">How a trip works</h2>
+          <ol className="mt-8 grid gap-8 md:grid-cols-4 md:gap-4 relative">
+            <span aria-hidden="true" className="hidden md:block absolute left-3 right-3 top-[13px] h-[6px] rounded-full bg-[var(--line-2)]" />
+            <span aria-hidden="true" className="md:hidden absolute left-[13px] top-3 bottom-3 w-[6px] rounded-full bg-[var(--line-2)]" />
+            {trip.map((step, i) => (
+              <li key={step.title} className="relative pl-12 md:pl-0">
+                <span className="absolute left-0 md:static inline-flex w-8 h-8 rounded-full items-center justify-center bg-[var(--station-fill)] border-4 border-[var(--line-2)] text-sm font-black">
+                  {i + 1}
+                </span>
+                <h3 className="md:mt-4 font-extrabold text-lg">{step.title}</h3>
+                <p className="mt-1 text-[var(--muted)] leading-relaxed">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section aria-labelledby="lines" className="py-10 border-t-2 border-[var(--border-color)]">
+          <h2 id="lines" className="text-2xl font-extrabold tracking-[-0.02em]">Three lines from one link</h2>
+          <ul className="mt-6 divide-y divide-[var(--border-color)]">
+            {tools.map((tool) => (
+              <li key={tool.title} className="py-5 grid grid-cols-[10px_1fr] sm:grid-cols-[10px_16rem_1fr] gap-x-5 gap-y-1 items-start">
+                <span aria-hidden="true" className="row-span-2 sm:row-span-1 self-stretch rounded-full" style={{ background: tool.line }} />
+                <h3 className="font-extrabold text-lg">
+                  {tool.href ? <Link href={tool.href} className="underline decoration-2 underline-offset-4 hover:text-[var(--accent-primary)]">{tool.title}</Link> : tool.title}
+                </h3>
+                <p className="text-[var(--muted)] leading-relaxed">{tool.body}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {!projectsLoading && projects.length > 0 && (
+          <section aria-labelledby="recent" className="py-10 border-t-2 border-[var(--border-color)]">
+            <h2 id="recent" className="text-2xl font-extrabold tracking-[-0.02em] mb-6">Recently mapped</h2>
+            <ProcessedProjects showHeader={false} maxItems={6} messages={messages} className="w-full" />
+          </section>
+        )}
       </main>
 
-      <footer className="max-w-6xl mx-auto mt-8 flex flex-col gap-4 w-full">
-        <div
-          className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-[var(--card-bg)] rounded-lg p-4 border border-[var(--border-color)] shadow-custom">
-          <p className="text-[var(--muted)] text-sm font-serif">{t('footer.copyright')}</p>
-
-          <div className="flex items-center gap-6">
-            <div className="flex items-center space-x-5">
-              <a href="https://github.com/AsyncFuncAI/deepwiki-open" target="_blank" rel="noopener noreferrer"
-                className="text-[var(--muted)] hover:text-[var(--accent-primary)] transition-colors">
-                <FaGithub className="text-xl" />
-              </a>
-              <a href="https://buymeacoffee.com/sheing" target="_blank" rel="noopener noreferrer"
-                className="text-[var(--muted)] hover:text-[var(--accent-primary)] transition-colors">
-                <FaCoffee className="text-xl" />
-              </a>
-              <a href="https://x.com/sashimikun_void" target="_blank" rel="noopener noreferrer"
-                className="text-[var(--muted)] hover:text-[var(--accent-primary)] transition-colors">
-                <FaTwitter className="text-xl" />
-              </a>
-            </div>
-            <ThemeToggle />
-          </div>
-        </div>
+      <footer className="mt-6 py-6 border-t-2 border-[var(--border-color)] text-sm text-[var(--muted)] flex flex-wrap gap-x-6 gap-y-2 justify-between">
+        <p>
+          Built on <a className="underline" href="https://github.com/AsyncFuncAI/deepwiki-open" target="_blank" rel="noopener noreferrer">deepwiki-open</a> (MIT).
+          RepoGuide additions by Prafulla Purohit.
+        </p>
+        <a className="underline" href="https://github.com/prafulla2121/repoguide" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
       </footer>
+
+      <ConfigurationModal
+        isOpen={isConfigModalOpen}
+        onClose={() => setIsConfigModalOpen(false)}
+        repositoryInput={repositoryInput}
+        selectedLanguage={selectedLanguage}
+        setSelectedLanguage={setSelectedLanguage}
+        supportedLanguages={supportedLanguages}
+        isComprehensiveView={isComprehensiveView}
+        setIsComprehensiveView={setIsComprehensiveView}
+        provider={provider}
+        setProvider={setProvider}
+        model={model}
+        setModel={setModel}
+        isCustomModel={isCustomModel}
+        setIsCustomModel={setIsCustomModel}
+        customModel={customModel}
+        setCustomModel={setCustomModel}
+        selectedPlatform={selectedPlatform}
+        setSelectedPlatform={setSelectedPlatform}
+        accessToken={accessToken}
+        setAccessToken={setAccessToken}
+        excludedDirs={excludedDirs}
+        setExcludedDirs={setExcludedDirs}
+        excludedFiles={excludedFiles}
+        setExcludedFiles={setExcludedFiles}
+        includedDirs={includedDirs}
+        setIncludedDirs={setIncludedDirs}
+        includedFiles={includedFiles}
+        setIncludedFiles={setIncludedFiles}
+        onSubmit={handleGenerateWiki}
+        isSubmitting={isSubmitting}
+        authRequired={authRequired}
+        authCode={authCode}
+        setAuthCode={setAuthCode}
+        isAuthLoading={isAuthLoading}
+      />
     </div>
   );
 }
