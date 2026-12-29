@@ -1,9 +1,10 @@
 import asyncio
 import json
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
+from api import limits
 from api.logger import get_logger
 from api.rag import repo_index_exist
 from api.repository import Repo
@@ -21,7 +22,10 @@ _HEARTBEAT_INTERVAL_SEC = 10
 
 
 @router.post("/prepare")
-async def prepare_repo_index(request: RepoPrepareRequest):
+async def prepare_repo_index(request: RepoPrepareRequest, http: Request):
+    if not repo_index_exist(Repo(repo_url=request.repo_url, repo_type=request.type)):
+        limits.hit("build", http)
+
     async def event_stream():
         # Fast path: cache already warm -> return immediately.
         if repo_index_exist(Repo(repo_url=request.repo_url, repo_type=request.type)):

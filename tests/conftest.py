@@ -1,3 +1,9 @@
+import os
+
+# Upstream tests use local paths; RepoGuide blocks them in production.
+os.environ.setdefault("REPOGUIDE_ALLOW_LOCAL", "1")
+os.environ.setdefault("REPOGUIDE_PROVIDERS", "*")
+
 import pytest
 
 @pytest.fixture

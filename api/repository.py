@@ -6,6 +6,7 @@ from urllib.parse import quote, urlparse, urlunparse
 
 from git import Repo as GitRepo, GIT_OK, GitCommandError
 
+from api.limits import enforce_tree_cap, precheck_github
 from api.logger import get_logger
 from api.utils import deepwiki_root
 
@@ -203,6 +204,7 @@ class Repo:
             }
 
             if self.repo_type == "github":
+                precheck_github(self.repo_url, self.access_token)
                 _clone_from_github(**kwargs)
 
             elif self.repo_type == "gitlab":
@@ -212,6 +214,8 @@ class Repo:
                 _clone_from_bitbucket(**kwargs)
             else:
                 raise NotImplementedError(f"Unknown repo type: {self.repo_type}")
+
+            enforce_tree_cap(self.save_path)
 
             logger.info("Repository %s cloned successfully", self.name)
 

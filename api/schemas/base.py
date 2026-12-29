@@ -1,7 +1,9 @@
 from typing import Literal
 from urllib.parse import unquote
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from api.limits import check_repo_url, provider_allowed
 
 RepoType = Literal["local", "github", "gitlab", "bitbucket"]
 
@@ -42,3 +44,10 @@ class RepoRequestBase(BaseModel):
         if isinstance(value, str):
             value = [unquote(p) for p in value.strip().split("\n") if p]
         return value
+
+    @model_validator(mode="after")
+    def public_repo_only(self):
+        check_repo_url(self.repo_url, self.type)
+        if not provider_allowed(self.provider):
+            raise ValueError(f"Provider '{self.provider}' is turned off; RepoGuide runs on free Gemini only.")
+        return self

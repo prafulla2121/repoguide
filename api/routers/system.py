@@ -3,6 +3,7 @@ from datetime import datetime
 from fastapi import APIRouter
 
 from api.config import configs
+from api.limits import provider_allowed
 from api.logger import get_logger
 from api.schemas import Model, ModelConfig, Provider
 
@@ -17,7 +18,7 @@ async def health_check():
     return {
         "status": "healthy",
         "timestamp": datetime.now().isoformat(),
-        "service": "deepwiki-api",
+        "service": "repoguide-api",
     }
 
 
@@ -46,6 +47,8 @@ async def get_model_config():
 
         # Add provider configuration based on config.py
         for provider_id, provider_config in configs["providers"].items():
+            if not provider_allowed(provider_id):
+                continue
             models = []
             # Add models from config
             for model_id in provider_config["models"].keys():

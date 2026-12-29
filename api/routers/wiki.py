@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import Optional, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
+from api import limits
 from api.config import WIKI_AUTH_CODE, WIKI_AUTH_MODE, configs
 from api.logger import get_logger
 from api.schemas import (
@@ -241,16 +242,20 @@ async def get_processed_projects():
 
 
 @router.post("/wiki/tasks", response_model=WikiTaskSubmitResult)
-async def submit_wiki_task(request: WikiTaskRequest):
+async def submit_wiki_task(request: WikiTaskRequest, http: Request):
     """Submit a repo for index + wiki generation (get-or-create; SPEC.md §6).
 
     Returns one of: created (new task), joined (an active task for the repo
     already exists), or from_cache (this variant is already generated).
     """
 
-    return await registry.submit(
+    limits.hit("build", http)
+    result = await registry.submit(
         WikiTask.from_wiki_request(request), async_func=generate_repo_wiki
     )
+    if not result.created:  # joined or cached: no new LLM work, so no charge
+        limits.refund("build", http)
+    return result
 
 
 @router.get(

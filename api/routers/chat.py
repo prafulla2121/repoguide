@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from fastapi.websockets import WebSocketState
 
+from api import limits
 from api.logger import get_logger
 from api.schemas import ChatCompletionRequest
 from api.services.research import RepoNotIndexedError, research_chat
@@ -33,6 +34,12 @@ async def handle_websocket_chat(websocket: WebSocket):
         last_message = request.messages[-1]
         if last_message.role != "user":
             await websocket.send_text("Error: Last message must be from the user")
+            return
+
+        try:
+            limits.hit("chat", websocket)
+        except HTTPException as e:
+            await websocket.send_text(f"Error: {e.detail}")
             return
 
         async for chunk in await research_chat(request):
@@ -67,7 +74,7 @@ async def handle_websocket_chat(websocket: WebSocket):
 
 
 @router.post("/chat/completions/stream")
-async def chat_completions_stream(request: ChatCompletionRequest):
+async def chat_completions_stream(request: ChatCompletionRequest, http: Request):
     """Stream a chat completion response directly using Google Generative AI"""  # Validate request
     if not request.messages or len(request.messages) == 0:
         raise HTTPException(status_code=400, detail="No messages provided")
@@ -78,6 +85,7 @@ async def chat_completions_stream(request: ChatCompletionRequest):
             status_code=400, detail="Last message must be from the user"
         )
 
+    limits.hit("chat", http)
     try:
         async_respond = await research_chat(request=request)
 
