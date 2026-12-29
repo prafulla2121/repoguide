@@ -209,6 +209,11 @@ html[data-theme='dark'] .btn-japanese {
   animation: rg-draw 1.6s cubic-bezier(.6, .1, .2, 1) both;
 }
 
+/* Station labels stay readable when the map shrinks to phone width. */
+@media (max-width: 640px) {
+  .rg-map text { font-size: 19px; }
+}
+
 /* Line clamp utilities */
 .line-clamp-1 {
   overflow: hidden;

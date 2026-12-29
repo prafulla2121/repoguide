@@ -76,7 +76,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const getSupportedLanguages = async () => {
       try {
-        const response = await fetch('/api/lang/config');
+        // RepoGuide: a sleeping free-tier API must not hold the whole site on a spinner.
+        const response = await fetch('/api/lang/config', { signal: AbortSignal.timeout(2500) });
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }
@@ -184,10 +185,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-gray-100 dark:bg-gray-900">
+      <div className="flex items-center justify-center h-screen bg-[var(--background)]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-purple-500 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading...</p>
+          <div className="animate-spin rounded-full h-10 w-10 border-4 border-[var(--border-color)] border-t-[var(--line-2)] mx-auto mb-4"></div>
+          <p className="text-[var(--muted)]">Loading…</p>
         </div>
       </div>
     );
