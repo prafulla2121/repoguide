@@ -12,7 +12,7 @@ load_dotenv()
 # ruff: noqa: E402
 
 from api.logger import get_logger, setup_logging
-from api.routers import auth, chat, codemap, repo, system, wiki
+from api.routers import auth, chat, codemap, guide, repo, system, wiki
 
 # Configure logging
 setup_logging()
@@ -48,7 +48,7 @@ if is_development:
     watchfiles.watch = patched_watch
 
 app = FastAPI(
-    title="Streaming API",
+    title="RepoGuide API",
     description="API for streaming chat completions and wiki generation",
     version="0.1.0",
 )
@@ -68,6 +68,7 @@ for module in (
     wiki,
     chat,
     codemap,
+    guide,
 ):
     app.include_router(module.router)
 
@@ -94,7 +95,7 @@ async def root():
         endpoints[group].sort()
 
     return {
-        "message": "Welcome to Streaming API",
+        "message": "RepoGuide API",
         "version": "1.0.0",
         "endpoints": endpoints,
     }
