@@ -215,7 +215,7 @@ class GoogleEmbedderClient(ModelClient):
     @backoff.on_exception(
         backoff.expo,
         (Exception,),  # Google AI may raise various exceptions
-        max_time=5,
+        max_time=90,  # RepoGuide: free-tier 429s need more than 5s to clear
     )
     def call(self, api_kwargs: Dict = {}, model_type: ModelType = ModelType.UNDEFINED):
         """Call Google AI embedding API.

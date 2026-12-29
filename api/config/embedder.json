@@ -19,7 +19,8 @@
     "batch_size": 100,
     "model_kwargs": {
       "model": "gemini-embedding-001",
-      "task_type": "SEMANTIC_SIMILARITY"
+      "task_type": "SEMANTIC_SIMILARITY",
+      "output_dimensionality": 256
     }
   },
   "embedder_bedrock": {

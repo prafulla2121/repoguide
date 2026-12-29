@@ -23,6 +23,9 @@ if TYPE_CHECKING:
 
 MODEL_CFG = dict[str, str | int | float]
 
+GEMINI_429_RETRIES = 4
+GEMINI_429_BASE_WAIT = 8  # seconds: 8, 16, 32, 64
+
 logger = get_logger("chat")
 
 
@@ -328,7 +331,20 @@ class GoogleGenerativeChatStreamer(ChatStreamer):
         )
 
     async def respond_stream(self, prompt: str) -> AsyncIterator[str]:
-        response = await self.client.generate_content_async(prompt, stream=True)
+        import asyncio
+
+        from google.api_core.exceptions import ResourceExhausted, ServiceUnavailable
+
+        # Free-tier Gemini returns 429 (quota) or 503 (busy) often; wait and retry before the
+        # first chunk instead of writing the error into a wiki page.
+        for attempt in range(GEMINI_429_RETRIES + 1):
+            try:
+                response = await self.client.generate_content_async(prompt, stream=True)
+                break
+            except (ResourceExhausted, ServiceUnavailable):
+                if attempt == GEMINI_429_RETRIES:
+                    raise
+                await asyncio.sleep(GEMINI_429_BASE_WAIT * 2**attempt)
         async for chunk in response:
             # chunk.text raises ValueError for a chunk with no parts (e.g. the
             # final MAX_TOKENS chunk); chunk.parts still raises for a blocked prompt.
