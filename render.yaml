@@ -1,0 +1,24 @@
+# RepoGuide API on Render's free plan (512 MB, sleeps after 15 idle minutes).
+# Deploy: Render dashboard > New > Blueprint > this repo, or the REST API steps in DEPLOY.md.
+services:
+  - type: web
+    name: repoguide-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r api/requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: NODE_ENV
+        value: production
+      - key: DEEPWIKI_EMBEDDER_TYPE
+        value: google
+      - key: DEEPWIKI_MAX_CONCURRENT_WIKI_TASKS
+        value: "1"
+      - key: GOOGLE_API_KEY # Gemini free-tier key from aistudio.google.com
+        sync: false
+      - key: GITHUB_TOKEN # optional: raises GitHub API limits for the PR explainer
+        sync: false
