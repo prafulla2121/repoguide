@@ -1,0 +1,227 @@
+{
+  "builds": {
+    "https://github.com/pallets/itsdangerous": {
+      "seconds": 150.2,
+      "status": "completed",
+      "pages": 9,
+      "error": null
+    },
+    "https://github.com/go-chi/chi": {
+      "seconds": 559.0,
+      "status": "completed",
+      "pages": 9,
+      "error": null
+    },
+    "https://github.com/sindresorhus/ky": {
+      "seconds": 1003.0,
+      "status": "completed",
+      "pages": 9,
+      "error": null
+    }
+  },
+  "answers": [
+    {
+      "id": "itsd-01",
+      "seconds": 5.9,
+      "verdict": "correct",
+      "why": "The answer accurately states that the default is django-concat and uses derive_key combining salt, b\"signer\", and secret_key.",
+      "answer": "By default, `Signer` uses the `django-concat` key derivation method (`default_key_derivation = \"django-concat\"`). \n\nAccording to `src/itsdangerous/signer.py`, the derivation process combines the salt, the literal bytes `b\"signer\"`, and the secret key, and then hashes them using the configured digest method (which defaults to SHA-1 via `_lazy_sha1`).\n\n### Implementation Details\n\n```python\n# src/itsdangerous/signer.py (lines 185-207)\n\n    def derive_key(self, secret_key: str | bytes | None = None) -> bytes:\n        if secret_key is None:\n            secret_key = self.secret_keys[-1]\n        else:\n            secret_key = want_bytes(secret_key)\n\n        if self.key_derivation == \"concat\":\n            return t.cast(bytes, self.digest_method(self.salt + secret_key).digest())\n        elif self.key_derivation == \"django-concat\":\n            return t.cast(\n                bytes, self.digest_method(self.salt + b\"signer\" + secret_key).digest()\n            )\n        elif self.key_derivation == \"hmac\":\n            mac = hmac.new(secret_key, digestmod=self.digest_method)\n            mac.update(self.salt)\n            return mac.digest()\n        elif self.key_derivation == \"none\":\n            return secret_key\n        else:\n            raise TypeError(\"Unknown key derivation method\")\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "itsd-02",
+      "seconds": 5.9,
+      "verdict": "correct",
+      "why": "The answer accurately identifies SHA-1, explains the use of _lazy_sha1, and mentions FIPS builds as the reason for avoiding import-time access.",
+      "answer": "## Default Hash Function\n\n`Signer` uses `hashlib.sha1` as its default digest method through `HMACAlgorithm.default_digest_method` and `Signer.default_digest_method`:\n\n- File Path: `src/itsdangerous/signer.py`\n- Code Lines:\n```python\ndef _lazy_sha1(string: bytes = b\"\") -> t.Any:\n    \"\"\"Don't access ``hashlib.sha1`` until runtime. FIPS builds may not include\n    SHA-1, in which case the import and use as a default would fail before the\n    developer can configure something else.\n    \"\"\"\n    return hashlib.sha1(string)\n\n\nclass HMACAlgorithm(SigningAlgorithm):\n    default_digest_method: t.Any = staticmethod(_lazy_sha1)\n```\n\n## Reason for Wrapper (`_lazy_sha1`)\n\nIt is wrapped in `_lazy_sha1` to avoid accessing `hashlib.sha1` at import time. In certain environments with FIPS builds, SHA-1 might not be included or allowed, which would cause an import or initialization failure before developers have a chance to configure an alternative hash algorithm. Delaying access until runtime prevents these import-time crashes.",
+      "hand_review": "correct"
+    },
+    {
+      "id": "itsd-03",
+      "seconds": 7.5,
+      "verdict": "correct",
+      "why": "The answer accurately identifies secret_keys[-1] for signing and reversed(self.secret_keys) in verify_signature for verification, matching the reference key facts.",
+      "answer": "When passing a list of secret keys for key rotation:\n\n- **Signing new values:** The newest (last) entry in the `secret_keys` list is used for signing. This is handled by the `secret_key` property in `Signer`:\n\n```python\n# src/itsdangerous/signer.py (lines 208-214)\n    @property\n    def secret_key(self) -> bytes:\n        \"\"\"The newest (last) entry in the :attr:`secret_keys` list. This\n        is for compatibility from before key rotation support was added.\n        \"\"\"\n        return self.secret_keys[-1]\n```\n\n- **Verifying signatures:** Keys are tried in reverse order (from newest to oldest, which corresponds to the reverse of the provided list) during verification. This is implemented in `Signer.verify_signature`:\n\n```python\n# src/itsdangerous/signer.py (lines 228-243)\n    def verify_signature(self, value: str | bytes, sig: str | bytes) -> bool:\n        \"\"\"Verifies the signature for the given value.\"\"\"\n        try:\n            sig = base64_decode(sig)\n        except Exception:\n            return False\n\n        value = want_bytes(value)\n\n        for secret_key in reversed(self.secret_keys):\n            key = self.derive_key(secret_key)\n\n            if self.algorithm.verify_signature(key, value, sig):\n                return True\n\n        return False\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "itsd-04",
+      "seconds": 4.9,
+      "verdict": "correct",
+      "why": "The answer correctly states that a ValueError is raised and mentions the base64 alphabet constraint as the reason.",
+      "answer": "Creating a `Signer` with a separator that is contained within the base64 alphabet (such as letters, digits, `-`, `=`, or `_`) raises a `ValueError`.\n\nThe check is implemented in `src/itsdangerous/signer.py`:\n\n```python\n        self.sep: bytes = want_bytes(sep)\n\n        if self.sep in _base64_alphabet:\n            raise ValueError(\n                \"The given separator cannot be used because it may be\"\n                \" contained in the signature itself. ASCII letters,\"\n                \" digits, and '-_=' must not be used.\"\n            )\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "itsd-05",
+      "seconds": 4.0,
+      "verdict": "correct",
+      "why": "The answer accurately states that SignatureExpired is raised for both old tokens (age > max_age) and future timestamps (age < 0).",
+      "answer": "* **Old Token (`age > max_age`)**: Raises `SignatureExpired`.\n* **Future Timestamp (`age < 0`)**: Raises `SignatureExpired`.",
+      "hand_review": "correct"
+    },
+    {
+      "id": "itsd-06",
+      "seconds": 5.5,
+      "verdict": "correct",
+      "why": "The answer correctly states that fallback signers are not tried when SignatureExpired is encountered.",
+      "answer": "No, it does not try the fallback signers. As shown in `src/itsdangerous/\nError with google API: 503 This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+      "hand_review": "correct"
+    },
+    {
+      "id": "itsd-07",
+      "seconds": 6.2,
+      "verdict": "correct",
+      "why": "The answer accurately explains that zlib is used, that compression is kept only if len(compressed) < (len(json) - 1), and that the prefix '.' is used to identify compressed payloads.",
+      "answer": "### Compression Decision in `URLSafeSerializerMixin.dump_payload`\n\n`URLSafeSerializerMixin` (located in `src/itsdangerous/url_safe.py`) determines whether to compress a payload based on the resulting size after applying `zlib.compress`. \n\n1. It serializes the object using the underlying serializer.\n2. It compresses the serialized bytes using `zlib.compress`.\n3. It compares the length of the compressed bytes against the length of the uncompressed bytes minus one. Compression is only applied if the compressed data is strictly shorter than the uncompressed data minus one byte:\n\n```python\n# src/itsdangerous/url_safe.py (lines 68-76)\n    def dump_payload(self, obj: t.Any) -> bytes:\n        json = super().dump_payload(obj)\n        is_compressed = False\n        compressed = zlib.compress(json)\n\n        if len(compressed) < (len(json) - 1):\n            json = compressed\n            is_compressed = True\n\n        base64d = base64_encode(json)\n\n        if is_compressed:\n            base64d = b\".\" + base64d\n\n        return base64d\n```\n\n### Detection of Compression in `URLSafeSerializerMixin.load_payload`\n\n`load_payload` detects if a token was compressed by inspecting the beginning of the decoded payload bytes for a leading dot (`b\".\"`).\n\n1. If the payload bytes start with `b\".\"`, that prefix is stripped off, and a decompression flag (`decompress = True`) is set.\n2. After base64 decoding the payload, it checks this flag and runs `zlib.decompress` if necessary:\n\n```python\n# src/itsdangerous/url_safe.py (lines 30-58)\n    def load_payload(\n        self,\n        payload: bytes,\n        *args: t.Any,\n        serializer: t.Any | None = None,\n        **kwargs: t.Any,\n    ) -> t.Any:\n        decompress = False\n\n        if payload.startswith(b\".\"):\n            payload = payload[1:]\n            decompress = True\n\n        try:\n            json = base64_decode(payload)\n        except Exception as e:\n            raise BadPayload(\n                \"Could not base64 decode the payload because of an exception\",\n                original_error=e,\n            ) from e\n\n        if decompress:\n            try:\n                json = zlib.decompress(json)\n            except Exception as e:\n                raise BadPayload(\n                    \"Could not zlib decompress the payload before decoding the payload\",\n                    original_error=e,\n                ) from e\n\n        return super().load_payload(json, *args, **kwargs)\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "itsd-08",
+      "seconds": 6.6,
+      "verdict": "correct",
+      "why": "The answer accurately states that catching BadSignature catches the other errors and correctly identifies the exception hierarchy and file from the reference.",
+      "answer": "Yes, catching `BadSignature` will catch both expired-token errors and time-signature errors, because `SignatureExpired` inherits from `BadTimeSignature`, which in turn inherits from `BadSignature`.\n\n### Exception Hierarchy\n\nThe exception hierarchy is defined in `src/itsdangerous/exc.py`:\n\n```python\nclass BadData(Exception):\n    ...\n\nclass BadSignature(BadData):\n    ...\n\nclass BadTimeSignature(BadSignature):\n    ...\n\nclass SignatureExpired(BadTimeSignature):\n    ...\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "itsd-09",
+      "seconds": 5.5,
+      "verdict": "correct",
+      "why": "The answer accurately describes the token structure and correctly includes all key facts from the reference: `int_to_bytes`, `base64_encode`, and the `>Q` struct format.",
+      "answer": "A `TimestampSigner` token structure consists of the original value, a timestamp, and a cryptographic signature, separated by the separator character (`.` by default):\n\n```text\nvalue.timestamp.signature\n```\n\n### How the Timestamp is Encoded\n\n1. **Integer Extraction**: The current Unix timestamp is obtained as an integer via `time.time()` inside `TimestampSigner.get_timestamp()` (`src/itsdangerous/timed.py`, lines 25-31):\n   ```python\n   def get_timestamp(self) -> int:\n       return int(time.time())\n   ```\n\n2. **Byte Conversion**: The integer timestamp is converted into bytes using a big-endian 64-bit unsigned integer struct (`>Q`) and stripped of leading null bytes (`src/itsdangerous/encoding.py`, lines 45-53):\n   ```python\n   _int64_struct = struct.Struct(\">Q\")\n\n   def int_to_bytes(num: int) -> bytes:\n       return _int64_struct.pack(num).lstrip(b\"\\x00\")\n   ```\n\n3. **URL-Safe Base64 Encoding**: The resulting timestamp bytes are encoded using URL-safe Base64 encoding with trailing padding (`=`) characters stripped (`src/itsdangerous/encoding.py`, lines 20-25):\n   ```python\n   def base64_encode(string: str | bytes) -> bytes:\n       string = want_bytes(string)\n       return base64.urlsafe_b64encode(string).rstrip(b\"=\")\n   ```\n\n4. **Attachment**: The encoded timestamp string is appended to the payload value using the separator, and the entire string is then signed (`src/itsdangerous/timed.py`, lines 39-45):\n   ```python\n   def sign(self, value: str | bytes) -> bytes:\n       value = want_bytes(value)\n       timestamp = base64_encode(int_to_bytes(self.get_timestamp()))\n       sep = want_bytes(self.sep)\n       value = value + sep + timestamp\n       return value + sep + self.get_signature(value)\n   ```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "chi-01",
+      "seconds": 4.4,
+      "verdict": "correct",
+      "why": "The answer accurately states that calling r.Use after registering a route causes a panic with the exact message and explains that all middlewares must be defined before routes.",
+      "answer": "If you call `r.Use(middleware)` after registering a route on a chi `Mux` (i.e., when `mx.handler != nil`), the method will immediately trigger a panic with the message:\n\n```go\npanic(\"chi: all middlewares must be defined before routes on a mux\")\n```\n\nThis behavior is enforced in `mux.go` within the `Use` method:\n\n```go\n// File Path: mux.go\n// Lines: 104-109\n\nfunc (mx *Mux) Use(middlewares ...func(http.Handler) http.Handler) {\n\tif mx.handler != nil {\n\t\tpanic(\"chi: all middlewares must be defined before routes on a mux\")\n\t}\n\tmx.middlewares = append(mx.middlewares, middlewares...)\n}\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "chi-02",
+      "seconds": 6.5,
+      "verdict": "correct",
+      "why": "The answer accurately captures all the key facts from the reference including the NotFound check, parent routing context check, sync.Pool usage, RouteCtxKey storage, handler execution, and returning the context to the pool.",
+      "answer": "1. **Check for Defined Routes**:\n   - Verifies if `mx.handler` is initialized (`mux.go`, lines 60-63). If `nil`, it directly invokes the `NotFoundHandler` and returns.\n\n2. **Check for Existing Routing Context**:\n   - Inspects the request context for an existing `RouteCtxKey` (`mux.go`, lines 66-70). If a routing context already exists (typically from a parent router when mounted), it bypasses context creation and directly calls `mx.handler.ServeHTTP(w, r)`.\n\n3. **Acquire and Reset Routing Context**:\n   - Fetches a `Context` object from the pool (`mx.pool.Get()`) and calls `rctx.Reset()` (`mux.go`, lines 72-76).\n   - Assigns `rctx.Routes = mx` and sets `rctx.parentCtx = r.Context()`.\n\n4. **Inject Routing Context into Request**:\n   - Creates a new request context embedding `rctx` using `RouteCtxKey` and calls `r.WithContext(...)` (`mux.go`, lines 78-79).\n\n5. **Execute Handler Chain**:\n   - Invokes `mx.handler.ServeHTTP(w, r)` (`mux.go`, line 82), which executes the configured middleware stack followed by `mx.routeHTTP`.\n\n6. **Release Routing Context**:\n   - Once the handler chain completes, returns the routing context back to the pool (`mx.pool.Put(rctx)`) for reuse (`mux.go`, line 83).",
+      "hand_review": "correct"
+    },
+    {
+      "id": "chi-03",
+      "seconds": 6.6,
+      "verdict": "correct",
+      "why": "The answer accurately states that Chi responds with 405, includes the Allow header, and uses the default methodNotAllowedHandler as specified in the reference.",
+      "answer": "Chi responds with a 405 Method Not Allowed status code and includes the `Allow` header listing the permitted methods. This is handled by the default `methodNotAllowedHandler` function defined in `mux.go`:\n\n```go\nfunc methodNotAllowedHandler(methodsAllowed ...methodTyp) func(w http.ResponseWriter, r *http.Request) {\n\treturn func(w http.ResponseWriter, r *http.Request) {\n\t\tfor _, m := range methodsAllowed {\n\t\t\tw.Header().Add(\"Allow\", reverseMethodMap[m])\n\t\t}\n\t\tw.WriteHeader(405)\n\t\tw.Write(nil)\n\t}\n}\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "chi-04",
+      "seconds": 15.7,
+      "verdict": "correct",
+      "why": "The answer correctly identifies RegisterMethod, tree.go, and methodMap as key elements for adding support for a non-standard HTTP method.",
+      "answer": "To add support for a non-standard HTTP method like `PROPFIND` so that `Router.Method` accepts it, you need to register the method using `chi.RegisterMethod` before defining your routes. \n\nYou can perform this registration within an `init()` function or at the beginning of your `main()` function, typically in your application's `main.go` file.\n\n### Example Implementation\n\n```go\npackage main\n\nimport (\n\t\"net/http\"\n\n\t\"github.com/go-chi/chi/v5\"\n)\n\nfunc init() {\n\tchi.RegisterMethod(\"PROPFIND\")\n}\n\nfunc main() {\n\tr := chi.NewRouter()\n\n\tr.MethodFunc(\"PROPFIND\", \"/resource\", func(w http.ResponseWriter, r *http.Request) {\n\t\tw.Write([]byte(\"PROPFIND method handled\"))\n\t})\n\n\thttp.ListenAndServe(\":3333\", r)\n}\n```\n\n### How it works\n\n1. **`chi.RegisterMethod(\"PROPFIND\")`**: Found in `tree.go`, this function dynamically assigns a bitmask (`methodTyp`) to your custom string, updates `methodMap` and `reverseMethodMap`, and enables `mALL` to recognize the new verb.\n2. **`Router.Method(...)` or `Router.MethodFunc(...)`**: Once registered, calls to `Method(\"PROPFIND\", pattern, handler)` within `mux.go` will successfully validate against `methodMap` instead of triggering a panic for an unsupported HTTP method.",
+      "hand_review": "correct"
+    },
+    {
+      "id": "chi-05",
+      "seconds": 4.5,
+      "verdict": "wrong",
+      "why": "The answer fails to mention Mount, findPattern, and panic as described in the reference.",
+      "answer": "When you mount or register two handlers on the same pattern in `chi`, the underlying routing tree multiplexer (`node.InsertRoute` in `mux.go`) treats the second registration as an update/overwrite for that pattern and method combination. Specifically:\n\n* The radix tree structure replaces the existing endpoint handler for that path with the newly provided `http.Handler`.\n* Depending on how the routes are defined, registering duplicate routes on standard method handles or conflicting patterns will either overwrite the previous endpoint or result in tree collision behavior handled by the radix tree implementation.\n* Because all middlewares must be defined before routes on a mux (enforced by a panic if `mx.handler != nil` during `Use`), adding routes dynamically or overlapping them post-initialization will overwrite the route node in the radix tree without returning an error.",
+      "hand_review": "wrong",
+      "hand_note": "Confirmed: says the second Mount overwrites the route; chi panics instead."
+    },
+    {
+      "id": "chi-06",
+      "seconds": 4.1,
+      "verdict": "correct",
+      "why": "The answer accurately identifies that routeHTTP uses RawPath (falling back to Path) and mentions routePath and routeHTTP as described in the reference.",
+      "answer": "Chi's router checks `r.URL.RawPath` first, falling back to `r.URL.Path` if `RawPath` is empty. \n\nThis behavior can be seen in `mux.go` within the `routeHTTP` method:\n\n```go\n// File Path: mux.go\n// Lines 434-445\n\n\troutePath := rctx.RoutePath\n\tif routePath == \"\" {\n\t\tif r.URL.RawPath != \"\" {\n\t\t\troutePath = r.URL.RawPath\n\t\t} else {\n\t\t\troutePath = r.URL.Path\n\t\t}\n\t\tif routePath == \"\" {\n\t\t\troutePath = \"/\"\n\t\t}\n\t}\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "chi-07",
+      "seconds": 5.9,
+      "verdict": "correct",
+      "why": "The answer accurately explains how the request ID is built, confirms it reuses client IDs from X-Request-Id, and mentions RequestIDKey and GetReqID (context).",
+      "answer": "### Request ID Generation\n\nThe `RequestID` middleware (`middleware/request_id.go`) builds a unique request ID using a combination of the host's hostname, a randomly generated base62 string unique to the running Go process, and an atomically incremented request counter:\n\n* **Prefix Initialization (`init()`):** During startup, the middleware retrieves the system hostname (defaulting to `\"localhost\"` if unavailable) and generates a 10-character random base62 string using `crypto/rand` and `encoding/base64` (stripping `+` and `/`). It combines them into a prefix string:\n  ```go\n  prefix = fmt.Sprintf(\"%s/%s\", hostname, b64[0:10])\n  ```\n* **Per-Request ID (`RequestID` function):** For each incoming request, it atomically increments a counter (`reqid.Add(1)`) and formats the final request ID string as `prefix-counter` (zero-padded to 6 digits):\n  ```go\n  myid := reqid.Add(1)\n  requestID = fmt.Sprintf(\"%s-%06d\", prefix, myid)\n  ```\n\n---\n\n### Reuse of Client-Sent Request IDs\n\nYes, the `RequestID` middleware **will reuse** an ID sent by the client if it is present in the configured HTTP header (`X-Request-Id` by default). \n\nAs shown in `middleware/request_id.go` (lines 65\u201370):\n\n```go\nrequestID := r.Header.Get(RequestIDHeader)\nif requestID == \"\" {\n    myid := reqid.Add(1)\n    requestID = fmt.Sprintf(\"%s-%06d\", prefix, myid)\n}\n```\n\nIf the specified header contains a non-empty value, that value is used directly and stored in the request's context under `RequestIDKey`.",
+      "hand_review": "correct"
+    },
+    {
+      "id": "chi-08",
+      "seconds": 4.5,
+      "verdict": "correct",
+      "why": "The answer accurately states both the 60-second backlog timeout and the 429 rejection status code as specified in the reference.",
+      "answer": "When using `middleware.Throttle(limit)`:\n\n* **Backlog timeout**: `60 seconds` (`defaultBacklogTimeout`)\n* **Rejection status code**: `429 Too Many Requests` (`http.StatusTooManyRequests`)",
+      "hand_review": "correct"
+    },
+    {
+      "id": "ky-01",
+      "seconds": 9.4,
+      "verdict": "correct",
+      "why": "The answer accurately identifies both the default timeout of 10,000 milliseconds and the TimeoutError thrown when it is hit.",
+      "answer": "- Default per-request timeout: `10000` milliseconds (10 seconds)\n- Error thrown when hit: `TimeoutError`",
+      "hand_review": "correct"
+    },
+    {
+      "id": "ky-02",
+      "seconds": 8.3,
+      "verdict": "correct",
+      "why": "The answer correctly states that POST requests are not retried by default, identifies defaultRetryOptions and methods, and references #calculateRetryDelay's logic implicitly through the configuration.",
+      "answer": "No, `ky` will not retry a failed `POST` request by default. \n\nThis behavior is determined by the default retry HTTP methods configured in `source/utils/normalize.ts`:\n\n```typescript\nconst defaultRetryOptions: InternalRetryOptions = {\n\tlimit: 2,\n\tmethods: ['get', 'put', 'head', 'delete', 'options', 'trace', 'query'],\n\tstatusCodes: [408, 413, 429, 500, 502, 503, 504],\n\tafterStatusCodes: [413, 429, 503],\n\tmaxRetryAfter: Number.POSITIVE_INFINITY,\n\tbackoffLimit: Number.POSITIVE_INFINITY,\n\tdelay: attemptCount => 0.3 * (2 ** (attemptCount - 1)) * 1000,\n\tjitter: undefined,\n\tretryOnTimeout: false,\n};\n```\n\nAs shown in the `methods` array above, `post` is intentionally excluded from the default retriable methods. To allow retries on `POST` requests, you must explicitly include `'post'` in the `retry.methods` option:\n\n```javascript\nimport ky from 'ky';\n\nawait ky.post('https://example.com', {\n\tretry: {\n\t\tmethods: ['get', 'post', 'put', 'head', 'delete', 'options', 'trace', 'query']\n\t}\n});\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "ky-03",
+      "seconds": 4.3,
+      "verdict": "correct",
+      "why": "The answer correctly states the default retry delay formula and mentions the key factors without making any incorrect claims.",
+      "answer": "By default, the retry delay in Ky is calculated using the formula:\n\n```js\n0.3 * (2 ** (attemptCount - 1)) * 1000\n```\n\nThis means the delay increases exponentially in milliseconds, starting at 300ms for the first retry, 600ms for the second, 1200ms for the third, and so on.",
+      "hand_review": "correct"
+    },
+    {
+      "id": "ky-04",
+      "seconds": 5.6,
+      "verdict": "correct",
+      "why": "The answer accurately includes getRetryTimingHeader logic, afterStatusCodes, and maxRetryAfter along with the key facts from the reference.",
+      "answer": "Ky parses retry timing headers to determine the exact delay before a retry attempt, following specific rules for header precedence and value formatting.\n\n### Header Precedence\n\nKy checks response headers in a strict order, using the first header found:\n\n1. `Retry-After` (authoritative)\n2. `RateLimit-Reset`\n3. `X-RateLimit-Retry-After` (Symfony-based services)\n4. `X-RateLimit-Reset` (GitHub)\n5. `X-Rate-Limit-Reset` (Twitter)\n\n### Status Code Restrictions\n\nRetry timing headers are only respected if the response status code is included in the `retry.afterStatusCodes` configuration (default: `[413, 429, 503]`). If the status code is not in this list, the timing header is ignored, and Ky falls back to the standard backoff delay calculation.\n\n### Value Interpretation\n\nHeaders are parsed based on two formats:\n\n* **Delay Seconds:** Numeric values (e.g., `Retry-After: 30`) are interpreted directly as seconds and multiplied by 1000 to convert to milliseconds.\n* **Unix Timestamps:** For rate-limit reset headers (`RateLimit-Reset`, `X-RateLimit-Reset`, `X-Rate-Limit-Reset`), numeric values greater than or equal to `1,000,000,000` (representing epochs from 2001-09-09 onwards) are treated as Unix timestamps. The delay is calculated as `timestamp - Date.now()`. Values below this threshold are read as delay seconds.\n* **HTTP-Date:** String values are parsed as HTTP-date formats (IMF-fixdate, RFC 850, and asctime), and the delay is calculated as the difference between that target date and `Date.now()`.\n\n### Constraints and Modifiers\n\n* **`maxRetryAfter` Cap:** If the calculated delay from a retry timing header exceeds `maxRetryAfter`, Ky caps the delay to the configured `maxRetryAfter` value.\n* **Bypassing Jitter:** Jitter is **not** applied when a server provides a retry timing header, as the server's explicit timing is respected.",
+      "hand_review": "correct"
+    },
+    {
+      "id": "ky-05",
+      "seconds": 8.4,
+      "verdict": "correct",
+      "why": "The answer accurately states that 413 is not always retried unless a retry timing header is present (or shouldRetry returns true), matching the reference and key facts.",
+      "answer": "No, Ky does not always retry a `413 Payload Too Large` response. \n\nAccording to Ky's retry configuration, `413` is included in `statusCodes`, but it is also included in `afterStatusCodes` (defaulting to `[413, 429, 503]`). \n\nAs documented in `source/types/retry.ts`:\n> `413 Payload Too Large` is only retried when the response includes a retry timing header, unless `shouldRetry` returns `true`.",
+      "hand_review": "correct"
+    },
+    {
+      "id": "ky-06",
+      "seconds": 5.2,
+      "verdict": "correct",
+      "why": "The answer accurately states when HTTPError is thrown, matches the error message format, and correctly explains that error.response.json() cannot be called because error.data is used instead.",
+      "answer": "Ky throws an `HTTPError` when the response has a non-2xx status code and the `throwHttpErrors` option is enabled (which defaults to `true`). \n\n### Error Message Format\n\nThe error message follows this format depending on the status and status text:\n\n```text\nRequest failed with status code ${code} ${title}: ${request.method} ${request.url}\n```\n\n- If `status` and `statusText` are present: `Request failed with status code 500 Internal Server Error: GET https://example.com`\n- If `statusText` is missing: `Request failed with status code 500: GET https://example.com`\n- If both status and status text are unknown/missing: `Request failed with an unknown error: GET https://example.com`\n\n### Response Body Methods (`error.response.json()`)\n\n**No, you cannot use `error.response.json()` or other body methods.** \n\nWhen Ky creates an `HTTPError`, it automatically consumes the response body to populate the `error.data` property. Because the underlying stream is already consumed, calling body methods like `error.response.json()` will fail. Instead, you should read the pre-parsed or text body directly from `error.data`. \n\n```js\nimport ky, {isHTTPError} from 'ky';\n\ntry {\n\tawait ky('https://example.com').json();\n} catch (error) {\n\tif (isHTTPError(error)) {\n\t\t// Use error.data instead of error.response.json()\n\t\tconsole.log(error.data);\n\t}\n}\n```",
+      "hand_review": "correct"
+    },
+    {
+      "id": "ky-07",
+      "seconds": 5.3,
+      "verdict": "correct",
+      "why": "The answer accurately explains how resolveInput combines prefix and baseUrl with the input URL and correctly states that passing the old prefixUrl throws an error.",
+      "answer": "### How `prefix` and `baseUrl` are combined with the input URL\n\nKy processes the URL resolution and combination in a specific order:\n\n1. **`prefix` combination**: \n   - Ky prepends the `prefix` option to the `input` (only when `input` is a string).\n   - They are joined with a slash (`/`), with trailing slashes trimmed from `prefix` and leading slashes trimmed from `input`.\n   - After joining, if a `baseUrl` is specified, the resulting string is resolved against it.\n\n2. **`baseUrl` resolution**:\n   - `baseUrl` follows standard URL resolution rules (similar to `new URL(input, baseUrl)`).\n   - If the combined input (or absolute input) starts with a scheme and is absolute, it bypasses the `baseUrl`.\n   - If the input is relative, it resolves against the `baseUrl`. \n   - A trailing slash on `baseUrl` (e.g., `'/api/'` vs `'/api'`) ensures that page-relative inputs like `'users'` extend from the full path rather than replacing the final path segment.\n\n```js\nimport ky from 'ky';\n\n// Example combining prefix and baseUrl\nconst response = await ky('users', {\n    prefix: 'v1',\n    baseUrl: 'https://example.com/api/'\n});\n//=> https://example.com/api/v1/users\n```\n\n### What happens if you pass the old `prefixUrl` option?\n\nIf you pass the deprecated `prefixUrl` option, Ky throws a `TypeError` explaining that it was renamed to `prefix` in v2 and enhanced to allow slashes in input, while also pointing to `baseUrl` for standard URL resolution flexibility.",
+      "hand_review": "correct"
+    },
+    {
+      "id": "ky-08",
+      "seconds": 4.7,
+      "verdict": "correct",
+      "why": "The answer correctly identifies that responseTypes and application/json are involved and mentions Ky, though it attributes the configuration file location slightly differently while preserving the core facts.",
+      "answer": "When using shortcut methods like `.json()` or `.text()`, Ky automatically sets the `Accept` header based on the requested body type. \n\n- For `.json()`, Ky sets `Accept: application/json`.\n- For `.text()`, Ky sets `Accept: text/*`.\n\nThese default response types and their corresponding headers are defined in the constants file and attached when the request options are initialized or merged. You can review the response types configuration in [`source/core/constants.js`](https://github.com/sindresorhus/ky) where `getSupportedResponseTypes()` defines the available body shortcuts and their expected headers.",
+      "hand_review": "partial",
+      "hand_note": "Headers are right, but it says they come from an invented getSupportedResponseTypes() in constants.js; they are set in Ky.create."
+    }
+  ],
+  "memory_note": "peak working set of the API process during this run, Windows 11, measured with psutil"
+}
