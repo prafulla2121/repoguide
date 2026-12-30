@@ -24,3 +24,11 @@ def exclude_test_config(monkeypatch):
         },
     )
     yield configs
+
+
+@pytest.fixture(autouse=True)
+def _fresh_daily_quotas(monkeypatch):
+    """Each test starts with empty RepoGuide quota counters (they are process-global)."""
+    from api import limits
+
+    monkeypatch.setattr(limits, "_counts", limits.Counter())

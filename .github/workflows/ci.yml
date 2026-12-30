@@ -1,0 +1,25 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r api/requirements.txt pytest pytest-asyncio pytest-mock httpx
+      # Tests that call live model APIs or need a running server are skipped in CI.
+      - run: >
+          pytest tests -q
+          --ignore=tests/unit/test_all_embedders.py --ignore=tests/unit/test_google_embedder.py
+          --ignore=tests/api --ignore=tests/integration
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --legacy-peer-deps
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
